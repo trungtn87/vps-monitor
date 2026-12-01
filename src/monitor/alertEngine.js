@@ -1,5 +1,10 @@
 import { NodeState } from './evaluator.js';
 import { logger } from '../common/logger.js';
+import { DEFAULT_RUNBOOK_URL } from '../common/config.js';
+import { recoveryField } from './recoveryGuide.js';
+
+// The machine that runs 11Ship (the one whose outage needs the recovery runbook).
+const PRIMARY_SERVER_ID = 'vinahost';
 
 export class AlertEngine {
   /**
@@ -104,7 +109,34 @@ export class AlertEngine {
     await this.checkLocalAgentHealth(); // Blocker 4: Check if local agent is stale
     await this.checkResources();
     await this.checkExpiry();
+    await this.checkDailyAlive();
     await this.processOutbox();
+  }
+
+  /**
+   * Once per Vietnam calendar day (from 08:00), this monitor says it is still alive. If that message stops arriving, the monitor itself is the problem.
+   */
+  async checkDailyAlive(nowMs = Date.now()) {
+    const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(nowMs));
+    const get = (t) => parts.find((p) => p.type === t)?.value ?? '';
+    const day = `${get('year')}-${get('month')}-${get('day')}`;
+    if (Number(get('hour')) < 8) return;
+
+    const alertKey = `${this.config.serverId}:daily_alive`;
+    const recorded = this.db.getAlertState(alertKey);
+    if (recorded?.details_json && JSON.parse(recorded.details_json).day === day) return;
+
+    const peerState = this.db.getAlertState(`${this.config.peerServerId}:heartbeat`)?.current_state ?? NodeState.UNKNOWN;
+    this.db.setAlertState(alertKey, 'SENT', 1, { day });
+    await this.dispatchAlert(alertKey, {
+      title: '💚 Bộ giám sát vẫn đang hoạt động',
+      description: `Bộ giám sát trên [${this.config.serverName}] vẫn chạy. Tin này gửi mỗi ngày một lần; nếu không thấy tin này vào buổi sáng, hãy kiểm tra bộ giám sát.`,
+      color: 0x2ECC71,
+      fields: [
+        { name: 'Ngày', value: day, inline: true },
+        { name: `Trạng thái ${this.config.peerServerName ?? 'peer'}`, value: peerState, inline: true },
+      ],
+    });
   }
 
   /**
@@ -134,7 +166,9 @@ export class AlertEngine {
         fields: [
           { name: 'VPS', value: this.config.peerServerName, inline: true },
           { name: 'Thời gian gián đoạn', value: `${elapsedSec}s`, inline: true },
-          { name: 'Heartbeat cuối', value: lastReceivedAt ? `${lastReceivedAt} UTC` : 'Chưa từng nhận', inline: false }
+          { name: 'Heartbeat cuối', value: lastReceivedAt ? `${lastReceivedAt} UTC` : 'Chưa từng nhận', inline: false },
+          // Recovery steps only when the lost machine is the primary VPS that runs 11Ship
+          ...(peerId === PRIMARY_SERVER_ID ? [recoveryField(this.config.runbookUrl ?? DEFAULT_RUNBOOK_URL)] : [])
         ]
       };
 
