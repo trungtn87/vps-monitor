@@ -58,7 +58,7 @@ test('three-app sum requires every sample; missing third project stays visible',
   assert.equal(partial.apps[2].name,'Dự án mới');
 });
 
-test('Nhân Hòa production roster includes 11Local by default and accepts its HTTPS metrics URL', () => {
+test('Nhân Hòa production roster includes Gia đình Gấu by default and accepts its HTTPS metrics URL', () => {
   const env = {
     NODE_ENV:'production', EXPIRY_DATE:'2027-11-30', SERVER_ID:'nhanhoa', VIBE_HOSTING:'true',
     TRUSTED_PLATFORM_PROXY:'true', HOST:'0.0.0.0', REQUIRE_TLS:'false',
@@ -68,16 +68,16 @@ test('Nhân Hòa production roster includes 11Local by default and accepts its H
     DATABASE_URL:'postgresql://tester@db.gmpgtwtxhjwjeincvkxn.supabase.co:5432/postgres'
   };
   const base=loadConfig(env);
-  assert.deepEqual(base.vibeExtraApps,[{id:'11local',name:'11Local',resourcesUrl:'https://11local.vn/api/monitor/resources'}]);
-  const canonical={id:'11local',name:'11Local',resourcesUrl:'https://11local.vn/api/monitor/resources'};
+  assert.deepEqual(base.vibeExtraApps,[{id:'nha-cua-gau',name:'Gia đình Gấu',resourcesUrl:'https://gaufamily.io.vn/api/monitor/resources'}]);
+  const canonical={id:'nha-cua-gau',name:'Gia đình Gấu',resourcesUrl:'https://gaufamily.io.vn/api/monitor/resources'};
   assert.deepEqual(parseVibeExtraApps(JSON.stringify([canonical])),[canonical]);
   assert.doesNotThrow(()=>new ExtraVibeAppClient(canonical));
   assert.throws(()=>parseVibeExtraApps(JSON.stringify([{...app,resourcesUrl:canonical.resourcesUrl}])),/NOT_ALLOWED/);
-  assert.throws(()=>parseVibeExtraApps(JSON.stringify([{...canonical,resourcesUrl:'https://11local.vn/not-the-endpoint'}])),/NOT_ALLOWED/);
-  assert.throws(()=>parseVibeExtraApps(JSON.stringify([{...canonical,resourcesUrl:'https://11local.vn.evil.invalid/api/monitor/resources'}])),/NOT_ALLOWED/);
+  assert.throws(()=>parseVibeExtraApps(JSON.stringify([{...canonical,resourcesUrl:'https://gaufamily.io.vn/not-the-endpoint'}])),/NOT_ALLOWED/);
+  assert.throws(()=>parseVibeExtraApps(JSON.stringify([{...canonical,resourcesUrl:'https://gaufamily.io.vn.evil.invalid/api/monitor/resources'}])),/NOT_ALLOWED/);
   const url='https://sample.vibe3.vnws.com/api/monitor/resources';
   const configured=loadConfig({...env,
-    VIBE_EXTRA_APPS_JSON:JSON.stringify([{id:'11local',name:'11Local',resourcesUrl:url}])
+    VIBE_EXTRA_APPS_JSON:JSON.stringify([{id:'nha-cua-gau',name:'Gia đình Gấu',resourcesUrl:url}])
   });
   assert.equal(configured.vibeExtraApps[0].resourcesUrl,url);
 });
