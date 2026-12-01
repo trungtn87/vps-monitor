@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { loadConfig } from '../../src/common/config.js';
 
 const env = {
-  NODE_ENV: 'production',
+  NODE_ENV: 'production', EXPIRY_DATE: '2027-11-30',
   SERVER_ID: 'vinahost',
   HOST: '127.0.0.1', PORT: '5050',
   REQUIRE_TLS: 'false',

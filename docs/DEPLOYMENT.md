@@ -47,8 +47,10 @@ Các thông số bắt buộc cần cập nhật trong `/opt/vps-monitor/.env`:
 - `TLS_CERT_PATH` & `TLS_KEY_PATH`: Đường dẫn chứng chỉ SSL Let's Encrypt nếu kích hoạt native HTTPS.
 - `DISCORD_WEBHOOK_URL`: Webhook URL của kênh Discord nhận cảnh báo.
 - `DISCORD_CHANNEL_ID`: Channel ID Discord cho Bot.
-- `EXPIRY_DATE`: Ngày hết hạn gói VPS VinaHost (`YYYY-MM-DD`).
+- `EXPIRY_DATE`: Ngày hết hạn gói VPS VinaHost (`YYYY-MM-DD`). **Bắt buộc là ngày thật do Owner cung cấp** ở production: để trống hoặc sai định dạng thì dịch vụ từ chối khởi động (không có ngày mẫu nào được dùng).
 - `PEER_EXPIRY_DATE`: Ngày hết hạn gói VPS Nhân Hòa (`YYYY-MM-DD`).
+- `APP_HEALTH_URL` (VinaHost): `http://127.0.0.1:3000/v1/health/ready` — backend 11Ship chạy cổng 3000; endpoint này cũng kiểm tra cơ sở dữ liệu.
+- `PUBLIC_PROBE_ENABLED=false` (VinaHost): giám sát HTTPS công khai chạy trên Nhân Hòa, không chạy trên chính VinaHost.
 
 ```bash
 # 4. Khởi động dịch vụ:
@@ -73,6 +75,8 @@ Các thông số cần cập nhật:
 - `PEER_URL`: `https://vinahost.yourdomain.com:5050`
 - `HEARTBEAT_SECRET`: Chuỗi bí mật giống hệt như trên VinaHost.
 - `APP_HEALTH_URL`: Endpoint health của AutoTrade bot (e.g. `http://127.0.0.1:3000/healthz`).
+- `PUBLIC_PROBE_URL` (mặc định `https://103.9.78.67.sslip.io/v1/health/ready`), `PUBLIC_PROBE_ENABLED=true`: máy này gọi API công khai của 11Ship từ bên ngoài VinaHost. Ba lần lỗi liên tiếp mới báo; hai lần thành công liên tiếp mới báo phục hồi; cảnh báo khi chứng chỉ TLS còn dưới 7 ngày. Mỗi sáng (từ 08:00 giờ VN) bộ giám sát gửi một tin "còn sống".
+- `RUNBOOK_URL` (tùy chọn): link runbook khôi phục đính kèm trong tin Discord khi VinaHost mất heartbeat hoặc HTTPS hỏng.
 - Khởi động dịch vụ:
 ```bash
 sudo systemctl start vps-monitor

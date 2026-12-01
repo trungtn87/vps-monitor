@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const secureEnv = {
-  NODE_ENV: 'production',
+  NODE_ENV: 'production', EXPIRY_DATE: '2027-11-30',
   SERVER_ID: 'nhanhoa',
   HEARTBEAT_SECRET: 'a'.repeat(64),
   DASHBOARD_PASS: 'non-real-test-password-only',
@@ -57,7 +57,7 @@ test('Vibe app exposes container provenance and requires secure production crede
 
 test('Existing VinaHost production mode remains host-scoped and loopback bound', () => {
   const config = loadConfig({
-    NODE_ENV: 'production',
+    NODE_ENV: 'production', EXPIRY_DATE: '2027-11-30',
     SERVER_ID: 'vinahost',
     HEARTBEAT_SECRET: 'b'.repeat(64),
     DASHBOARD_PASS: 'non-real-test-password-only'
