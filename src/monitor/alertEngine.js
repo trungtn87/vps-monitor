@@ -129,11 +129,11 @@ export class AlertEngine {
     if (Number(get('hour')) < 8) return;
 
     const alertKey = `${this.config.serverId}:daily_alive`;
-    const recorded = this.db.getAlertState(alertKey);
+    const recorded = await this.db.getAlertState(alertKey);
     if (recorded?.details_json && JSON.parse(recorded.details_json).day === day) return;
 
-    const peerState = this.db.getAlertState(`${this.config.peerServerId}:heartbeat`)?.current_state ?? NodeState.UNKNOWN;
-    this.db.setAlertState(alertKey, 'SENT', 1, { day });
+    const peerState = (await this.db.getAlertState(`${this.config.peerServerId}:heartbeat`))?.current_state ?? NodeState.UNKNOWN;
+    await this.db.setAlertState(alertKey, 'SENT', 1, { day });
     await this.dispatchAlert(alertKey, {
       title: '💚 Bộ giám sát vẫn đang hoạt động',
       description: `Bộ giám sát trên [${this.config.serverName}] vẫn chạy. Tin này gửi mỗi ngày một lần; nếu không thấy tin này vào buổi sáng, hãy kiểm tra bộ giám sát.`,
