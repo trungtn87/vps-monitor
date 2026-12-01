@@ -73,9 +73,9 @@ export class PublicProbe {
     }
   }
 
-  #load(key) {
+  async #load(key) {
     try {
-      const row = this.db.getAlertState(key);
+      const row = await this.db.getAlertState(key);
       if (row?.details_json) return { ...DEFAULT_STATE, ...JSON.parse(row.details_json), status: row.current_state };
     } catch {
       // unreadable state: start clean rather than invent an outage
@@ -83,14 +83,14 @@ export class PublicProbe {
     return { ...DEFAULT_STATE };
   }
 
-  #save(key, s) {
+  async #save(key, s) {
     const { status, ...details } = s;
-    this.db.setAlertState(key, status, 1, details);
+    await this.db.setAlertState(key, status, 1, details);
   }
 
   async #transitionHttp(result, at) {
     const key = 'public_probe:http';
-    const s = this.#load(key);
+    const s = await this.#load(key);
     if (result.ok) {
       s.fails = 0;
       s.firstFailAt = null;
@@ -128,12 +128,12 @@ export class PublicProbe {
         });
       }
     }
-    this.#save(key, s);
+    await this.#save(key, s);
   }
 
   async #transitionCert(expiresAt, at) {
     const key = 'public_probe:cert';
-    const s = this.#load(key);
+    const s = await this.#load(key);
     const daysLeft = Math.floor((expiresAt - at) / 86400000);
     const expiring = daysLeft < this.config.certMinDays;
     if (expiring && s.status === 'UP') {
@@ -153,7 +153,7 @@ export class PublicProbe {
         fields: [{ name: 'Còn lại', value: `${daysLeft} ngày`, inline: true }],
       });
     }
-    this.#save(key, s);
+    await this.#save(key, s);
   }
 
   /** Runs one HTTP check and, for https URLs, one certificate check. Returns what was measured. */
