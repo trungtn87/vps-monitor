@@ -1,5 +1,6 @@
 // Optional Vibe applications are explicit, not inferred from another container.
-// URLs are restricted to Vibe public HTTPS domains to prevent SSRF.
+// URLs are restricted to Vibe public HTTPS domains and the named project endpoint to prevent SSRF.
+const GAU_APP={id:'nha-cua-gau',name:'Nhà Của Gấu',resourcesUrl:'https://gaufamily.io.vn/api/monitor/resources'};
 export function parseVibeExtraApps(raw='') {
   if (!raw) return [];
   if (raw.length > 6000) throw new Error('VIBE_EXTRA_APPS_JSON_TOO_LARGE');
@@ -12,23 +13,28 @@ export function parseVibeExtraApps(raw='') {
   return data.map(app=>{
     if (!app || typeof app !== 'object' || Array.isArray(app) ||
         typeof app.id!=='string' || !/^[a-z0-9][a-z0-9_-]{0,31}$/.test(app.id) ||
-        ids.has(app.id) || typeof app.name!=='string' ||
+        typeof app.name!=='string' ||
         !app.name.trim() || app.name.length > 64) {
       throw new Error('VIBE_EXTRA_APP_INVALID');
     }
-    ids.add(app.id);
+    const legacy=app.id==='11local';
+    const id=legacy?GAU_APP.id:app.id;
+    if (ids.has(id)) throw new Error('VIBE_EXTRA_APP_INVALID');
+    ids.add(id);
     const resourceUrl=app.resourcesUrl || '';
     if (resourceUrl) {
       if (typeof resourceUrl!=='string') throw new Error('VIBE_EXTRA_APP_URL_INVALID');
       let u;
       try { u=new URL(resourceUrl); } catch { throw new Error('VIBE_EXTRA_APP_URL_INVALID'); }
-      if (u.protocol!=='https:' || !(u.hostname.endsWith('.vnws.com') || (app.id==='11local' && u.hostname==='11local.vn' && u.pathname==='/api/monitor/resources')) ||
+      if (u.protocol!=='https:' || !(u.hostname.endsWith('.vnws.com') || (app.id==='nha-cua-gau' && u.hostname==='gaufamily.io.vn' && u.pathname==='/api/monitor/resources') || (app.id==='11local' && u.hostname==='11local.vn' && u.pathname==='/api/monitor/resources')) ||
           u.username || u.password || u.port || u.search || u.hash ||
           !['/monitor/resources','/api/monitor/resources'].includes(u.pathname)) {
         throw new Error('VIBE_EXTRA_APP_URL_NOT_ALLOWED');
       }
     }
-    return {id:app.id,name:app.name.trim(),resourcesUrl:resourceUrl};
+    // Migrate the retired project's configuration, not its metrics or history.
+    if (legacy) return {...GAU_APP};
+    return {id,name:app.name.trim(),resourcesUrl:resourceUrl};
   });
 }
 
@@ -125,7 +131,7 @@ export function loadConfig(env = process.env) {
     vibePlanCpuVcpu: parseFloat(env.VIBE_PLAN_CPU_VCPU || '1'),
     vibePlanRamMb: parseFloat(env.VIBE_PLAN_RAM_MB || '2048'),
     vibeExtraApps: vibeHosting && serverId === 'nhanhoa'
-      ? parseVibeExtraApps(env.VIBE_EXTRA_APPS_JSON || '[{"id":"11local","name":"11Local","resourcesUrl":"https://11local.vn/api/monitor/resources"}]')
+      ? parseVibeExtraApps(env.VIBE_EXTRA_APPS_JSON || JSON.stringify([GAU_APP]))
       : [],
     metricScope: vibeHosting ? 'CONTAINER' : 'HOST',
     peerMetricScope: env.PEER_METRIC_SCOPE || 'HOST',
