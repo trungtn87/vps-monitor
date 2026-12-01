@@ -15,6 +15,7 @@ import { HeartbeatClient } from './monitor/heartbeatClient.js';
 import { HeartbeatReceiver } from './monitor/heartbeatReceiver.js';
 import { MonitorEvaluator } from './monitor/evaluator.js';
 import { AlertEngine } from './monitor/alertEngine.js';
+import { PublicProbe } from './monitor/publicProbe.js';
 import { DiscordNotifier } from './discord/notifier.js';
 import { DiscordCommands } from './discord/commands.js';
 import { DiscordInteractionsHandler } from './discord/interactions.js';
@@ -274,6 +275,7 @@ export async function createServer(customEnv = null) {
   let heartbeatTimer = null;
   let alertTimer = null;
   let retentionTimer = null;
+  let publicProbeTimer = null;
 
   // Local metric collection & app health check routine
   const runAgentCycle = async () => {
@@ -351,6 +353,21 @@ export async function createServer(customEnv = null) {
     }
   };
 
+  // Public HTTPS probe (Nhân Hòa watches the public API from outside VinaHost); alerts go through the same durable outbox
+  const publicProbe = new PublicProbe({
+    db,
+    config: { ...config.publicProbe },
+    runbookUrl: config.runbookUrl,
+    dispatch: (alertKey, payload) => alertEngine.dispatchAlert(alertKey, payload)
+  });
+  const runPublicProbeCycle = async () => {
+    try {
+      await publicProbe.tick();
+    } catch (err) {
+      logger.error('Error during public HTTPS probe cycle:', err);
+    }
+  };
+
   // Retention cleanup routine
   const runRetentionCycle = async () => {
     try {
@@ -372,6 +389,7 @@ export async function createServer(customEnv = null) {
     heartbeatTimer = setInterval(runHeartbeatCycle, config.heartbeatIntervalSec * 1000);
     alertTimer = setInterval(runAlertCycle, 30 * 1000); // Check connectivity & alerts every 30s
     retentionTimer = setInterval(runRetentionCycle, 24 * 60 * 60 * 1000); // Daily retention
+    if (publicProbe.config.enabled) publicProbeTimer = setInterval(runPublicProbeCycle, 60 * 1000); // Public HTTPS API from outside, every 60s
   };
 
   const stopTimers = () => {
@@ -380,6 +398,7 @@ export async function createServer(customEnv = null) {
     if (heartbeatTimer) clearInterval(heartbeatTimer);
     if (alertTimer) clearInterval(alertTimer);
     if (retentionTimer) clearInterval(retentionTimer);
+    if (publicProbeTimer) clearInterval(publicProbeTimer);
   };
 
   return {
@@ -388,6 +407,8 @@ export async function createServer(customEnv = null) {
     config,
     evaluator,
     alertEngine,
+    publicProbe,
+    runPublicProbeCycle,
     collector,
     appChecker,
     heartbeatClient,

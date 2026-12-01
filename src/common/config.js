@@ -90,6 +90,21 @@ export function loadConfig(env = process.env) {
     }
   }
 
+  // Expiry date is a real operator-supplied value. Production refuses to start without a real date (the example value is never used).
+  const expiryDate = env.EXPIRY_DATE || '';
+  if (nodeEnv === 'production' && !isRealIsoDate(expiryDate)) {
+    throw new Error('[CONFIG FATAL] EXPIRY_DATE must be the real VPS expiry date (YYYY-MM-DD) in production. Do not start with an empty or example value.');
+  }
+
+  // Public HTTPS probe runs ONLY when PUBLIC_PROBE_ENABLED is explicitly true (or 1). Unset or any other value = off.
+  const publicProbeEnabled = ['true', '1'].includes((env.PUBLIC_PROBE_ENABLED || 'false').toLowerCase());
+  const publicProbeUrl = env.PUBLIC_PROBE_URL || 'https://103.9.78.67.sslip.io/v1/health/ready';
+  if (nodeEnv === 'production' && publicProbeEnabled) {
+    let secure = false;
+    try { secure = new URL(publicProbeUrl).protocol === 'https:'; } catch { secure = false; }
+    if (!secure) throw new Error('[CONFIG FATAL] PUBLIC_PROBE_URL must be a valid https:// URL in production.');
+  }
+
   // Parse allowed Discord users & guilds
   const parseList = (str) => str ? str.split(',').map(s => s.trim()).filter(Boolean) : [];
 
@@ -149,7 +164,7 @@ export function loadConfig(env = process.env) {
         : '')),
     
     // Expiry dates (manually configured, YYYY-MM-DD)
-    expiryDate: env.EXPIRY_DATE || '',
+    expiryDate,
     peerExpiryDate: env.PEER_EXPIRY_DATE || '',
 
     // Dashboard Security (Fail-Closed)
@@ -173,6 +188,28 @@ export function loadConfig(env = process.env) {
     consecutiveThresholdCount: parseInt(env.CONSECUTIVE_THRESHOLD_COUNT || '3', 10),
     
     // Retention
-    retentionDays: parseInt(env.RETENTION_DAYS || '30', 10)
+    retentionDays: parseInt(env.RETENTION_DAYS || '30', 10),
+
+    // Recovery runbook linked from Discord alerts (heartbeat loss, public HTTPS failure)
+    runbookUrl: env.RUNBOOK_URL || DEFAULT_RUNBOOK_URL,
+
+    // Public HTTPS probe (the watcher checks the public API from outside the VinaHost VPS)
+    publicProbe: {
+      enabled: publicProbeEnabled,
+      url: publicProbeUrl,
+      timeoutMs: parseInt(env.PUBLIC_PROBE_TIMEOUT_MS || '10000', 10),
+      failuresToAlert: 3,
+      successesToRecover: 2,
+      certMinDays: parseInt(env.PUBLIC_PROBE_CERT_MIN_DAYS || '7', 10)
+    }
   };
+}
+
+export const DEFAULT_RUNBOOK_URL = 'https://github.com/trungtn87/11ship/blob/main/ops/runbooks/m12-vps-rebuild-20261201.md';
+
+/** True only for a real calendar date written as YYYY-MM-DD (empty, placeholder text or impossible dates are rejected). */
+export function isRealIsoDate(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const time = new Date(`${value}T00:00:00Z`).getTime();
+  return !Number.isNaN(time) && new Date(time).toISOString().slice(0, 10) === value;
 }
