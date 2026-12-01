@@ -116,6 +116,22 @@ Actual provider endpoint seen in the signed-in Vibe browser:
 - Tests confirm payload parsing and database integration. Only a live Vibe
   deployment with actual new rows proves successful background collection.
 
+## Nhà Của Gấu application metrics (formerly 11Local)
+
+The default third application now uses `nha-cua-gau` and the exact HTTPS
+endpoint `https://gaufamily.io.vn/api/monitor/resources`. Legacy `11local`
+entries in `VIBE_EXTRA_APPS_JSON` are normalized to that source after URL
+validation; duplicate old/new IDs are rejected. If setting the environment
+explicitly, use:
+
+```json
+[{"id":"nha-cua-gau","name":"Nhà Của Gấu","resourcesUrl":"https://gaufamily.io.vn/api/monitor/resources"}]
+```
+
+After deploying this branch, verify `/api/status` has a fresh third-app
+sample with RAM and, after sampler warmup, CPU when available. Null CPU is
+not zero and does not invalidate a valid RAM sample.
+
 ## Step 4 — Build and verify (no SSH)
 
 Build and deploy the NEW application through Vibe's GitHub UI. Open the
