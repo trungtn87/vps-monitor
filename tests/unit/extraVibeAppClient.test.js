@@ -60,7 +60,7 @@ test('three-app sum requires every sample; missing third project stays visible',
 
 test('Nhân Hòa production roster includes 11Local by default and accepts its HTTPS metrics URL', () => {
   const env = {
-    NODE_ENV:'production', SERVER_ID:'nhanhoa', VIBE_HOSTING:'true',
+    NODE_ENV:'production', EXPIRY_DATE:'2027-11-30', SERVER_ID:'nhanhoa', VIBE_HOSTING:'true',
     TRUSTED_PLATFORM_PROXY:'true', HOST:'0.0.0.0', REQUIRE_TLS:'false',
     HEARTBEAT_SECRET:'a'.repeat(64),
     DASHBOARD_PASS:'placeholder-test',
